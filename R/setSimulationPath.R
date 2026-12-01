@@ -204,7 +204,11 @@ setSimulationPath <- function(path, simulation = NULL) {
     if(res$antaresVersion>=870)
       res <- append(res, .getDimBCGroups(res))
   } else {
-    res <- append(res, .getSimOptions(res))
+    if (dir.exists(file.path(res$simPath, "views"))) {
+      res <- append(res, .getGEMSSimOptions(res))
+    } else {
+      res <- append(res, .getSimOptions(res))
+    }
   }
 
   # dates, TimeId min and max
@@ -529,6 +533,7 @@ setSimulationPath <- function(path, simulation = NULL) {
 
   list(
     simDataPath = simDataPath,
+    studyType = "legacy",
     name = as.character(info$name),
     mode = as.character(info$mode),
     synthesis = synthesis,
@@ -781,3 +786,110 @@ setSimulationPath <- function(path, simulation = NULL) {
   return(sum(antares_version_num * coeff))
 }
 
+
+# Read simulation options from the simulation folder.
+.getGEMSSimOptions <- function(paths) {
+
+  simPath <- paths$simPath
+
+  # Get basic information about the simulation
+  info <- readIniFile(file.path(simPath, "info.antares-output"))$general
+  params <- readIniFile(file.path(simPath, "about-the-study/parameters.ini"))
+  
+  info_version_1 <- info$version
+  # Convert the Antares number version (from 9.0)
+  if(info_version_1 < 600 & info_version_1 >= 9) {
+    info$version <- .transform_antares_version(antares_version = info$version)
+  }
+  
+  if(info_version_1 < 600 & info_version_1 >= 10) {
+    # Read file info.antares-output to keep version as a character. If it is not a character, "10.20" will be 10.2
+    metadata <- readLines(con = file.path(file.path(simPath, "info.antares-output")))
+    line_antares_version <- metadata[startsWith(x = metadata, prefix = "version")]
+    line_antares_version <- unlist(strsplit(line_antares_version, split = "="))
+    info$version <- .transform_antares_version(antares_version = trimws(line_antares_version[2]))
+  }
+  
+  # Where are located the results ?
+  simDataPath <- file.path(simPath, "views")
+  
+  output_files <- list.files(file.path(simDataPath,"output"), full.names = FALSE)
+  # Which results are available ? Synthesis ? Monte-Carlo years ?
+  synthesis_files <- output_files[grep(pattern = ".*_all--.*.parquet", x = output_files, ignore.case = TRUE)]
+  synthesis <- length(synthesis_files) > 0
+  
+  files_yearByYear <- output_files[grep(pattern = ".*_ind--.*.parquet", x = output_files, ignore.case = TRUE)]
+  yearByYear <- length(files_yearByYear) > 0
+  
+  scenarios <- file.exists(file.path(simPath, "ts-numbers"))
+  
+  if (yearByYear) {
+    to_read <- file.path(simDataPath, "output", files_yearByYear) 
+    scenario_ids <- read_multiple_output_parquet_file(file = to_read, col = "scenario_id")
+    scenario_ids <- lapply(scenario_ids, unique)
+    scenario_ids <- unlist(scenario_ids, use.names = FALSE)
+    mcYears <- unique(scenario_ids) + 1
+  } else {
+    mcYears <- numeric()
+  }
+
+  if (!synthesis & !yearByYear) {
+    stop("No results found")
+  }
+  
+  areaList <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "area") 
+  areasWithClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "thermal")
+  areasWithResClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "renewable")
+  areasWithSTClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "storage")
+  linkList <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "link")
+
+  # Available variables
+  variables <- list("areas" = character(0), "links" = character(0)) # TODO
+
+  lines <- readLines(file.path(simPath, "about-the-study/links.txt"))
+  linksDef <- .readLinksDef(lines)
+
+  list(
+    simDataPath = simDataPath,
+    studyType = "GEMS",
+    name = as.character(info$name),
+    mode = as.character(info$mode),
+    synthesis = synthesis,
+    yearByYear = yearByYear,
+    scenarios = scenarios, # TODO
+    mcYears = sort(mcYears),
+    antaresVersion = info$version,
+    areaList = areaList,
+    districtList = character(0), # TODO
+    linkList = linkList,
+    linksDef = linksDef,
+    areasWithClusters = areasWithClusters,
+    areasWithResClusters = areasWithResClusters,
+    areasWithSTClusters = areasWithSTClusters,
+    variables = variables, # TODO
+    parameters = params # TODO
+  )
+}
+
+
+.detect_GEMS_location_with_outputs <- function(output_path, type) {
+  
+  location <- character(0)
+  
+  output_files <- list.files(output_path, full.names = FALSE)
+  
+  pat <- paste0("view_", type, "--.*_(ind|all)--.*.parquet")
+  files <- output_files[grep(pattern = pat, x = output_files, ignore.case = TRUE)]
+  if (length(files) > 0) {
+    to_read <- file.path(output_path, files)
+    location <- read_multiple_output_parquet_file(file = to_read, col = "metric_location")
+    location <- lapply(location, unique)
+    location <- unlist(location, use.names = FALSE)
+    location <- unique(location)
+    if (type == "link") {
+      location <- gsub("_", " - ", location) # TODO
+    }
+  }
+  
+  return(location)
+}
