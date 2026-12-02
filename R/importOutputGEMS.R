@@ -110,11 +110,11 @@ match_legacy_argument_select <- function(select, view_config, id_view) {
   metadata_views_fi <- Filter(function(x) x[["id_view"]] == id_view, metadata_views)
   pattern_legacy <- metadata_views_fi[[1]][["pattern_legacy"]]
   
-	if (id_view %in% c("area", "link")) {
+  if (id_view %in% c("area", "link")) {
     filtered_variables_names <- .filter_referential_output_column_names_by_type_GEMS(id_view = id_view)
   } else {
-	  filtered_variables_names <- .filter_referential_output_column_names_by_type(type_res = pattern_legacy)
-	}
+    filtered_variables_names <- .filter_referential_output_column_names_by_type(type_res = pattern_legacy)
+  }
   available_metrics <- define_available_metrics_for_view(view_config = view_config)
   available_metrics <- data.frame("metric_id" = available_metrics)
   
