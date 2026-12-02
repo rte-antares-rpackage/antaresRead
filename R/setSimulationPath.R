@@ -825,7 +825,7 @@ setSimulationPath <- function(path, simulation = NULL) {
   
   if (yearByYear) {
     to_read <- file.path(simDataPath, "output", files_yearByYear) 
-    scenario_ids <- read_multiple_output_parquet_file(file = to_read, col = "scenario_id")
+    scenario_ids <- read_multiple_output_parquet_file(file = to_read, col_select = "scenario_id")
     scenario_ids <- lapply(scenario_ids, unique)
     scenario_ids <- unlist(scenario_ids, use.names = FALSE)
     mcYears <- unique(scenario_ids) + 1
@@ -837,11 +837,11 @@ setSimulationPath <- function(path, simulation = NULL) {
     stop("No results found")
   }
   
-  areaList <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "area") 
-  areasWithClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "thermal")
-  areasWithResClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "renewable")
-  areasWithSTClusters <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "storage")
-  linkList <- .detect_GEMS_location_with_outputs(output_path = file.path(simDataPath, "output"), type = "link")
+  areaList <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "area") 
+  areasWithClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "thermal")
+  areasWithResClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "renewable")
+  areasWithSTClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "storage")
+  linkList <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "link")
 
   # Available variables
   variables <- list("areas" = character(0), "links" = character(0)) # TODO
@@ -867,27 +867,27 @@ setSimulationPath <- function(path, simulation = NULL) {
     areasWithResClusters = areasWithResClusters,
     areasWithSTClusters = areasWithSTClusters,
     variables = variables, # TODO
-    parameters = params # TODO
+    parameters = params
   )
 }
 
 
-.detect_GEMS_location_with_outputs <- function(output_path, type) {
+.detect_GEMS_location_with_outputs <- function(output_view_path, view_type) {
   
   location <- character(0)
   
-  output_files <- list.files(output_path, full.names = FALSE)
+  output_files <- list.files(output_view_path, full.names = FALSE)
   
-  pat <- paste0("view_", type, "--.*_(ind|all)--.*.parquet")
+  pat <- paste0("view_", view_type, "--.*_(ind|all)--.*.parquet")
   files <- output_files[grep(pattern = pat, x = output_files, ignore.case = TRUE)]
   if (length(files) > 0) {
-    to_read <- file.path(output_path, files)
-    location <- read_multiple_output_parquet_file(file = to_read, col = "metric_location")
+    to_read <- file.path(output_view_path, files)
+    location <- read_multiple_output_parquet_file(file = to_read, col_select = "metric_location")
     location <- lapply(location, unique)
     location <- unlist(location, use.names = FALSE)
     location <- unique(location)
-    if (type == "link") {
-      location <- gsub("_", " - ", location) # TODO
+    if (view_type == "link") {
+      location <- .convert_link_to_legacy(link = location) # TODO
     }
   }
   
