@@ -37,13 +37,26 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
     filtered_variables_names <- .filter_referential_output_column_names_by_type_GEMS(id_view = id_view)
   }
   
+  if (id_view == "area") {
+    res[breakdown_properties != "{}", metric_id := toupper(sub(".*,(.*?)\\)\\}", "\\1", breakdown_properties))]
+  }
+  
   res <- merge(x = res,
                y = filtered_variables_names[,c("GEMS_DISPLAYED_NAME","RPACKAGE_DISPLAYED_NAME")],
                by.x = "metric_id",
-               by.y = "GEMS_DISPLAYED_NAME"
+               by.y = "GEMS_DISPLAYED_NAME",
+               all.x = TRUE
                )
   
-  return(res[,setdiff(colnames(res), "metric_id"), with = FALSE])
+  dynamic_cols <- unique(res[is.na(RPACKAGE_DISPLAYED_NAME)]$metric_id)
+  res[is.na(RPACKAGE_DISPLAYED_NAME), RPACKAGE_DISPLAYED_NAME := metric_id]
+  
+  return(
+    list(
+      "result" = res[,setdiff(colnames(res), "metric_id"), with = FALSE],
+      "dynamic_cols" = dynamic_cols
+    )
+  )
 }
 
 
@@ -179,7 +192,7 @@ list_files_to_read <- function(view_config, pattern_file, args, opts) {
 .select_cols_parquet_to_keep <- function(id_view, args) {
   
   mandatory_cols <- c("metric_id", "metric_location", "view_date", "metric_value")
-  if (id_view %in% c("sts", "renewable", "thermal")) {
+  if (id_view %in% c("sts", "renewable", "thermal", "area")) {
     mandatory_cols <- c(mandatory_cols, "breakdown_properties")
   }
   
@@ -301,10 +314,14 @@ mymain <- function(id_view, location, timeStep, select, mcYears, opts) {
     dt <- as.data.table(df)
     cat("Lecture parquet: OK\n")
     
-    dt <- rename_metric_id_to_legacy(res = dt, type = info_view[["pattern_legacy"]], id_view = id_view)
+    dt_info <- rename_metric_id_to_legacy(res = dt, type = info_view[["pattern_legacy"]], id_view = id_view)
+    dt <- dt_info[["result"]]
     cat("Renommage des variables: OK\n")
     
     if (!is.null(args[["select"]]) & length(args[["select"]]) > 0) {
+      if (length(dt_info[["dynamic_cols"]]) > 0) {
+        args[["select"]] <- c(args[["select"]], dt_info[["dynamic_cols"]])
+      }
       dt <- dt[RPACKAGE_DISPLAYED_NAME %in% args[["select"]]]
     }
     cat("Filtre sur variables: OK\n")
