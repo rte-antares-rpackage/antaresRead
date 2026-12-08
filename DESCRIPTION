@@ -44,7 +44,8 @@ Imports:
     purrr,
     lifecycle,
     assertthat,
-    arrow
+    arrow,
+    yaml
 Suggests:
     testthat,
     covr,
