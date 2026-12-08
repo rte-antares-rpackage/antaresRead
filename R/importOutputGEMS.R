@@ -27,6 +27,22 @@ define_possible_view <- function() {
 }
 
 
+convert_column_breakdown_properties_by_type_view <- function(dt, id_view) {
+  
+  if (id_view == "area") {
+    dt[metric_id == "DTG_BY_TECHNOLOGY", metric_id := toupper(sub(".*,(.*?)\\)\\}", "\\1", breakdown_properties))]
+    dt[metric_id == "RES_GENERATION", metric_id := toupper(sub(".*,(.*?)\\)\\}", "\\1", breakdown_properties))]
+    dt[, metric_id := mapply(gsub, pattern = "STS_", replacement = toupper(sub(".*,(.*?)\\)\\}", "\\1_", breakdown_properties)), x = metric_id)]
+  }
+  
+  if (id_view %in% c("thermal", "renewable", "sts")) {
+    dt[,cluster := sub(pattern = ".*,(.*?)\\)\\}", replacement = "\\1", x = breakdown_properties)]
+  }
+  
+  return(dt)
+} 
+
+
 rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
   
   if (!is.null(type)) {
@@ -38,7 +54,7 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
   }
   
   if (id_view == "area") {
-    res[breakdown_properties != "{}", metric_id := toupper(sub(".*,(.*?)\\)\\}", "\\1", breakdown_properties))]
+    res <- convert_column_breakdown_properties_by_type_view(dt = res, id_view = id_view)
   }
   
   res <- merge(x = res,
@@ -75,7 +91,7 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
 
 
 #' @importFrom yaml read_yaml
-read_view_config_file <- function(id_view, opts) {
+.read_view_input_config_file <- function(id_view, opts) {
   
   view_config_file <- sprintf("view_config_%s.yml", id_view)
   
@@ -97,12 +113,12 @@ read_view_config_file <- function(id_view, opts) {
 }
 
 
-.match_legacy_argument_mcyear <- function(mcyear) {
+.match_legacy_argument_mcyears <- function(mcyears) {
   
-  if (is.null(mcyear)) {
+  if (is.null(mcyears)) {
     return(list("scenario" = TRUE, "mcyear_filter" = NULL))
   } else {
-    return(list("scenario" = FALSE, "mcyear_filter" = mcyear - 1))
+    return(list("scenario" = FALSE, "mcyear_filter" = mcyears - 1))
   }
 }
 
@@ -142,16 +158,16 @@ match_legacy_argument_select <- function(select, view_config, id_view) {
 }
 
 
-match_legacy_arguments <- function(timestep, mcyear, select, view_config, id_view) {
+match_legacy_arguments <- function(timestep, mcyears, select, view_config, id_view) {
   
   timestep <- .match_legacy_argument_timestep(timestep = timestep)
   select <- match_legacy_argument_select(select = select, view_config = view_config, id_view = id_view)
-  mcyear <- .match_legacy_argument_mcyear(mcyear = mcyear)
+  mcyears <- .match_legacy_argument_mcyears(mcyears = mcyears)
   
   return(
     list(
       "timeStep" = timestep,
-      "mcYears" = mcyear,
+      "mcYears" = mcyears,
       "select" = select
     )
   )
@@ -224,6 +240,16 @@ list_files_to_read <- function(view_config, pattern_file, args, opts) {
 }
 
 
+#' @importFrom arrow read_parquet
+#' @importFrom data.table as.data.table
+read_view_parquet_output <- function(file, id_view, args) {
+  
+  cols_to_keep <- .select_cols_parquet_to_keep(id_view = id_view, args = args)
+  df <- arrow::read_parquet(file = file, col_select = cols_to_keep)
+  
+  return(data.table::as.data.table(df))
+}
+
 read_multiple_output_parquet_file <- Vectorize(FUN = read_parquet, SIMPLIFY = FALSE, vectorize.args = c("file"))
 
 
@@ -288,30 +314,33 @@ sort_dt <- function(dt, id_cols = c("area", "cluster", "mcYear", "time")) {
            )
 }
 
-
-#' @importFrom arrow read_parquet
-mymain <- function(id_view, location, timeStep, select, mcYears, opts) {
+#' @importFrom assertthat assert_that
+.importOutputGEMS <- function(id_view, location, timeStep, select, mcYears, opts) {
+  
+  metadata_views <- define_possible_view()
+  possible_views <- sapply(metadata_views, "[[", "id_view")
+  
+  assertthat::assert_that(id_view %in% possible_views, msg = "id_view is not valid")
+  assertthat::assert_that(inherits(x = opts, what = "simOptions"))
+  assertthat::assert_that(timeStep %in% c("annual", "monthly", "weekly", "daily", "hourly"), msg = "timeStep is not valid")
+  assertthat::assert_that(is.null(mcYears) || all(mcYears %in% opts[["mcYears"]]))
   
   dt <- data.table()
   
   info_view <- .extract_info_from_metadata_view(id_view = id_view)
   cat("Extraction des infos de la liste metadata : OK\n")
   
-  view_config <- read_view_config_file(id_view = id_view, opts = opts)
+  view_config <- .read_view_input_config_file(id_view = id_view, opts = opts)
   cat("Read view config : OK\n")
   
-  args <- match_legacy_arguments(timestep = timeStep, mcyear = mcYears, select = select, view_config = view_config, id_view = id_view)
+  args <- match_legacy_arguments(timestep = timeStep, mcyears = mcYears, select = select, view_config = view_config, id_view = id_view)
   cat("Match legacy arguments : OK\n")
   
   file <- list_files_to_read(view_config = view_config, pattern_file = info_view[["pattern_file"]], args = args, opts = opts) 
   cat("List files to read : OK\n")
   
   if (!is.null(file)) {
-    cols_to_keep <- .select_cols_parquet_to_keep(id_view = id_view, args = args)
-    cat("List cols to read : OK\n")
-    
-    df <- read_parquet(file = file, col_select = cols_to_keep)
-    dt <- as.data.table(df)
+    dt <- read_view_parquet_output(file = file, id_view = id_view, args = args)
     cat("Lecture parquet: OK\n")
     
     dt_info <- rename_metric_id_to_legacy(res = dt, type = info_view[["pattern_legacy"]], id_view = id_view)
@@ -339,11 +368,10 @@ mymain <- function(id_view, location, timeStep, select, mcYears, opts) {
     dt <- .filter_dt_by_location(dt = dt, id_view = id_view, location = location)
     cat("Filtre sur location: OK\n")
     
-    # Mettre dans une fonction pour éviter d executer dans values
-    if ("breakdown_properties" %in% colnames(dt)) {
-      dt$cluster <- sub(".*,(.*?)\\)\\}", "\\1", dt$breakdown_properties) ##Affiner regex dans thermal
+    if (id_view %in% c("thermal", "renewable", "sts")) {
+      dt <- convert_column_breakdown_properties_by_type_view(dt = dt, id_view = id_view)
+      cat("Calcul de la colonne cluster: OK\n")
     }
-    cat("Calcul de la colonne cluster: OK\n")
     
     .rename_to_legacy_colnames(dt = dt, id_view = id_view)
     cat("Renommage des colonnes: OK\n")
@@ -353,6 +381,14 @@ mymain <- function(id_view, location, timeStep, select, mcYears, opts) {
     
     # dt <- addCalendar(res = dt, args = args)
     sort_dt(dt = dt)
+    
+    if (timeStep == "annual") {
+      timeIds <- 1L
+    } else {
+      timeRange <- .getTimeId(c(opts$timeIdMin, opts$timeIdMax), timeStep, opts)
+      timeIds <- seq(timeRange[1], timeRange[2])
+    }
+    dt$timeId <- rep(timeIds, nrow(dt) / length(timeIds))
   }
   
   return(dt)
