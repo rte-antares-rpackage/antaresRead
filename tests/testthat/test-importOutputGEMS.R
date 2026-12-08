@@ -20,16 +20,16 @@ test_that("Test the general behaviour of .match_legacy_argument_timestep()", {
 })
 
 
-test_that("Test the general behaviour of .match_legacy_argument_mcyear()", {
+test_that("Test the general behaviour of .match_legacy_argument_mcyears()", {
   
-  val <- .match_legacy_argument_mcyear(mcyear = NULL)
+  val <- .match_legacy_argument_mcyears(mcyears = NULL)
   testthat::expect_true(inherits(x = val, what = "list"))
   testthat::expect_equal(length(val), 2)
   testthat::expect_equal(names(val), c("scenario", "mcyear_filter"))
   testthat::expect_true(val[["scenario"]])
   testthat::expect_null(val[["mcyear_filter"]])
   
-  val <- .match_legacy_argument_mcyear(mcyear = c(1, 3, 5))
+  val <- .match_legacy_argument_mcyears(mcyears = c(1, 3, 5))
   testthat::expect_true(inherits(x = val, what = "list"))
   testthat::expect_equal(length(val), 2)
   testthat::expect_equal(names(val), c("scenario", "mcyear_filter"))
@@ -87,8 +87,8 @@ test_that("Test the general behaviour of .select_cols_parquet_to_keep()", {
   testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "breakdown_properties", "scenario_stat"))
 
   val <- .select_cols_parquet_to_keep(id_view = "area", args = test_args)
-  testthat::expect_equal(length(val), 5)
-  testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "scenario_stat"))
+  testthat::expect_equal(length(val), 6)
+  testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "breakdown_properties", "scenario_stat"))
   
   # MC ind
   test_args <- list("mcYears" = list("scenario" = FALSE))
@@ -98,8 +98,8 @@ test_that("Test the general behaviour of .select_cols_parquet_to_keep()", {
   testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "breakdown_properties", "scenario_id"))
 
   val <- .select_cols_parquet_to_keep(id_view = "area", args = test_args)
-  testthat::expect_equal(length(val), 5)
-  testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "scenario_id"))
+  testthat::expect_equal(length(val), 6)
+  testthat::expect_equal(val, c("metric_id", "metric_location", "view_date", "metric_value", "breakdown_properties", "scenario_id"))
 })
 
 
