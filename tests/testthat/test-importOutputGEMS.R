@@ -177,3 +177,158 @@ test_that("Test the general behaviour of .apply_dcast_to_res_output()", {
   testthat::expect_true(inherits(x = res, what = "data.table"))
   testthat::expect_equal(names(res), c("area", "mcYear", "time", "metric1", "metric2"))
 })
+
+
+
+test_that("Test the general behaviour of is_GEMS_study()", {
+  
+  opts <- list("studyType" = "GEMS")
+  gems_study <- is_GEMS_study(opts = opts) 
+  
+  testthat::expect_true(gems_study)
+  
+  opts <- list("studyType" = "legacy")
+  gems_study <- is_GEMS_study(opts = opts) 
+  
+  testthat::expect_false(gems_study)
+})
+
+
+test_that("Test the general behaviour of .get_id_file_to_read()", {
+  
+  view_config <- list("view" = list("id" = "view_thermal",
+                                    "taxonomy" = "anatres_legacy_taxonomy",
+                                    "aggregations-patterns" = list(
+                                                                   list(
+                                                                        "id" = "year_all",
+                                                                        "time-granularity" = "year",
+                                                                        "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "year_ind",
+                                                                        "time-granularity" = "year",
+                                                                         "scenario" = FALSE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "month_all",
+                                                                        "time-granularity" = "month",
+                                                                         "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "month_ind",
+                                                                        "time-granularity" = "month",
+                                                                         "scenario" = FALSE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "week_all",
+                                                                        "time-granularity" = "week",
+                                                                         "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "week_ind",
+                                                                        "time-granularity" = "week",
+                                                                         "scenario" = FALSE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "day_all",
+                                                                        "time-granularity" = "day",
+                                                                         "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "day_ind",
+                                                                        "time-granularity" = "day",
+                                                                         "scenario" = FALSE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "hour_all",
+                                                                        "time-granularity" = "hour",
+                                                                         "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "hour_ind",
+                                                                        "time-granularity" = "hour",
+                                                                         "scenario" = FALSE
+                                                                       )
+                                                                  )                                                                       
+                                   )
+                     )
+  
+  args <- list("timeStep" = "month",
+               "mcYears" = list(
+                                "scenario" = TRUE,
+                                "mcyear_filter" = NULL
+                                ),
+               "select" = c("production", "NODU")
+              )
+  view_config_fi <- .get_id_file_to_read(view_config = view_config, args = args)
+  
+  testthat::expect_true(inherits(x = view_config_fi, what = "list"))
+  testthat::expect_equal(length(view_config_fi), 1)
+  testthat::expect_true(inherits(x = view_config_fi[[1]], what = "list"))
+  testthat::expect_equal(length(view_config_fi[[1]]), 3)
+  testthat::expect_equal(names(view_config_fi[[1]]), c("id", "time-granularity", "scenario"))
+  testthat::expect_equal(view_config_fi[[1]][["id"]], "month_all")
+  testthat::expect_equal(view_config_fi[[1]][["time-granularity"]], "month")
+  testthat::expect_true(view_config_fi[[1]][["scenario"]])
+
+  args <- list("timeStep" = "day",
+               "mcYears" = list(
+                                "scenario" = FALSE,
+                                "mcyear_filter" = c(1,2,3)
+                                ),
+               "select" = c("production", "NODU")
+              )
+  view_config_fi <- .get_id_file_to_read(view_config = view_config, args = args)
+  
+  testthat::expect_true(inherits(x = view_config_fi, what = "list"))
+  testthat::expect_equal(length(view_config_fi), 1)
+  testthat::expect_true(inherits(x = view_config_fi[[1]], what = "list"))
+  testthat::expect_equal(length(view_config_fi[[1]]), 3)
+  testthat::expect_equal(names(view_config_fi[[1]]), c("id", "time-granularity", "scenario"))
+  testthat::expect_equal(view_config_fi[[1]][["id"]], "day_ind")
+  testthat::expect_equal(view_config_fi[[1]][["time-granularity"]], "day")
+  testthat::expect_false(view_config_fi[[1]][["scenario"]])  
+})
+
+
+test_that("Test the general behaviour of .define_available_metrics_for_view()", {
+  
+  view_config <- list("view" = list("id" = "view_thermal",
+                                    "taxonomy" = "anatres_legacy_taxonomy",
+                                    "aggregations-patterns" = list(
+                                                                   list(
+                                                                        "id" = "year_all",
+                                                                        "time-granularity" = "year",
+                                                                        "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "year_ind",
+                                                                        "time-granularity" = "year",
+                                                                         "scenario" = FALSE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "month_all",
+                                                                        "time-granularity" = "month",
+                                                                         "scenario" = TRUE
+                                                                       ),
+                                                                   list(
+                                                                        "id" = "month_ind",
+                                                                        "time-granularity" = "month",
+                                                                         "scenario" = FALSE
+                                                                       )
+                                                                  ),
+                                    "metrics" = list(
+                                                     list("id" = "antares_legacy_thermal_cluster_catalog.metric1"),
+                                                     list("id" = "antares_legacy_thermal_cluster_catalog.metric2"),
+                                                     list("id" = "antares_legacy_thermal_cluster_catalog.metric3"),
+                                                     list("id" = "antares_legacy_thermal_cluster_catalog.metric4"),
+                                                     list("id" = "antares_legacy_thermal_cluster_catalog.metric5")
+                                                     )                                                                  
+                                   )
+                     )
+  
+  met <- .define_available_metrics_for_view(view_config = view_config)
+  testthat::expect_true(inherits(x = met, what = "character"))
+  testthat::expect_equal(length(view_config[["view"]][["metrics"]]), length(met))
+  testthat::expect_equal(met, c("metric1", "metric2", "metric3", "metric4", "metric5"))
+})
