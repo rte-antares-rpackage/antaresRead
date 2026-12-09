@@ -123,7 +123,7 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
 }
 
 
-define_available_metrics_for_view <- function(view_config) {
+.define_available_metrics_for_view <- function(view_config) {
   
   metrics <- view_config[["view"]][["metrics"]]
   metrics <- unlist(metrics, recursive = TRUE, use.names = FALSE)
@@ -144,7 +144,7 @@ match_legacy_argument_select <- function(select, view_config, id_view) {
   } else {
     filtered_variables_names <- .filter_referential_output_column_names_by_type(type_res = pattern_legacy)
   }
-  available_metrics <- define_available_metrics_for_view(view_config = view_config)
+  available_metrics <- .define_available_metrics_for_view(view_config = view_config)
   available_metrics <- data.frame("metric_id" = available_metrics)
   
   ref_colnames <- merge(x = available_metrics, y = filtered_variables_names, by.x = "metric_id", by.y = "GEMS_DISPLAYED_NAME")
@@ -174,7 +174,7 @@ match_legacy_arguments <- function(timestep, mcyears, select, view_config, id_vi
 }
 
 
-get_id_file_to_read <- function(view_config, args) {
+.get_id_file_to_read <- function(view_config, args) {
    
   view_config_agg_pattern <- view_config[["view"]][["aggregations-patterns"]]
   
@@ -187,7 +187,7 @@ get_id_file_to_read <- function(view_config, args) {
 
 list_files_to_read <- function(view_config, pattern_file, args, opts) {
   
-  view_config_fi <- get_id_file_to_read(view_config = view_config, args = args)
+  view_config_fi <- .get_id_file_to_read(view_config = view_config, args = args)
   if (length(view_config_fi) == 1) {
     file_pat <- sapply(view_config_fi,"[[", "id")
     
@@ -313,6 +313,12 @@ sort_dt <- function(dt, id_cols = c("area", "cluster", "mcYear", "time")) {
            skip_absent = TRUE
            )
 }
+
+
+is_GEMS_study <- function(opts) {
+  isTRUE(opts[["studyType"]] == "GEMS")
+}
+
 
 #' @importFrom assertthat assert_that
 .importOutputGEMS <- function(id_view, location, timeStep, select, mcYears, opts) {
