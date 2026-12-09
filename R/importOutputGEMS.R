@@ -133,7 +133,7 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
 }
 
 
-match_legacy_argument_select <- function(select, view_config, id_view) {
+.match_legacy_argument_select <- function(select, view_config, id_view) {
   
   metadata_views <- define_possible_view()
   metadata_views_fi <- Filter(function(x) x[["id_view"]] == id_view, metadata_views)
@@ -158,10 +158,10 @@ match_legacy_argument_select <- function(select, view_config, id_view) {
 }
 
 
-match_legacy_arguments <- function(timestep, mcyears, select, view_config, id_view) {
+.match_legacy_arguments <- function(timestep, mcyears, select, view_config, id_view) {
   
   timestep <- .match_legacy_argument_timestep(timestep = timestep)
-  select <- match_legacy_argument_select(select = select, view_config = view_config, id_view = id_view)
+  select <- .match_legacy_argument_select(select = select, view_config = view_config, id_view = id_view)
   mcyears <- .match_legacy_argument_mcyears(mcyears = mcyears)
   
   return(
@@ -185,7 +185,7 @@ match_legacy_arguments <- function(timestep, mcyears, select, view_config, id_vi
 }
 
 
-list_files_to_read <- function(view_config, pattern_file, args, opts) {
+.list_views_output_to_read <- function(view_config, pattern_file, args, opts) {
   
   view_config_fi <- .get_id_file_to_read(view_config = view_config, args = args)
   if (length(view_config_fi) == 1) {
@@ -339,10 +339,10 @@ is_GEMS_study <- function(opts) {
   view_config <- .read_view_input_config_file(id_view = id_view, opts = opts)
   cat("Read view config : OK\n")
   
-  args <- match_legacy_arguments(timestep = timeStep, mcyears = mcYears, select = select, view_config = view_config, id_view = id_view)
+  args <- .match_legacy_arguments(timestep = timeStep, mcyears = mcYears, select = select, view_config = view_config, id_view = id_view)
   cat("Match legacy arguments : OK\n")
   
-  file <- list_files_to_read(view_config = view_config, pattern_file = info_view[["pattern_file"]], args = args, opts = opts) 
+  file <- .list_views_output_to_read(view_config = view_config, pattern_file = info_view[["pattern_file"]], args = args, opts = opts) 
   cat("List files to read : OK\n")
   
   if (!is.null(file)) {
