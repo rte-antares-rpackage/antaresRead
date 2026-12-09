@@ -197,7 +197,7 @@ test_that("Test the general behaviour of is_GEMS_study()", {
 test_that("Test the general behaviour of .get_id_file_to_read()", {
   
   view_config <- list("view" = list("id" = "view_thermal",
-                                    "taxonomy" = "anatres_legacy_taxonomy",
+                                    "taxonomy" = "antares_legacy_taxonomy",
                                     "aggregations-patterns" = list(
                                                                    list(
                                                                         "id" = "year_all",
