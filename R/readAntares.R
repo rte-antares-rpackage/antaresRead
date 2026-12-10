@@ -752,7 +752,9 @@ readAntares <- function(areas = NULL, links = NULL, clusters = NULL,
   res <- .addClassAndAttributes(res, synthesis, timeStep, opts, simplify)
   
   # Add date/time columns
-  addDateTimeColumns(res)
+  if (opts[["studyType"]] == "legacy") {
+    addDateTimeColumns(res)
+  }
   
   res
 }
