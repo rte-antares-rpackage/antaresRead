@@ -234,6 +234,31 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
 }
 
 
+.filter_dt_by_metric_selection <- function(dt, metric_selection, select, dynamic_cols) {
+  
+  w_dynamic_cols <- length(dynamic_cols) > 0
+  
+  if (!is.null(select)) {
+    if (w_dynamic_cols) {
+      dynamic_cols_sel <- intersect(select, dynamic_cols)
+      if (length(dynamic_cols_sel) > 0) {
+        metric_selection <- c(metric_selection, dynamic_cols_sel)
+      }
+    }
+  } else {
+    if (w_dynamic_cols) {
+      metric_selection <- c(metric_selection, dynamic_cols)
+    }
+  }
+  
+  if (!is.null(metric_selection) & length(metric_selection) > 0) {
+    dt <- dt[RPACKAGE_DISPLAYED_NAME %in% metric_selection]
+  }
+    
+  return(dt)
+}
+
+
 .convert_link_to_legacy <- function(link) {
   
   return(gsub(pattern = "_", replacement = " - ", x = link))
@@ -353,12 +378,11 @@ is_GEMS_study <- function(opts) {
     dt <- dt_info[["result"]]
     cat("Renommage des variables: OK\n")
     
-    if (!is.null(args[["select"]]) & length(args[["select"]]) > 0) {
-      if (length(dt_info[["dynamic_cols"]]) > 0) {
-        args[["select"]] <- c(args[["select"]], dt_info[["dynamic_cols"]])
-      }
-      dt <- dt[RPACKAGE_DISPLAYED_NAME %in% args[["select"]]]
-    }
+    dt <- .filter_dt_by_metric_selection(dt = dt,
+                                         metric_selection = args[["select"]],
+                                         select = select,
+                                         dynamic_cols = dt_info[["dynamic_cols"]]
+                                         )
     cat("Filtre sur variables: OK\n")
     
     if (!is.null(args[["mcYears"]][["mcyear_filter"]])) {
