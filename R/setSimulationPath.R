@@ -837,14 +837,14 @@ setSimulationPath <- function(path, simulation = NULL) {
     stop("No results found")
   }
   
-  areaList <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "area") 
-  areasWithClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "thermal")
-  areasWithResClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "renewable")
-  areasWithSTClusters <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "storage")
-  linkList <- .detect_GEMS_location_with_outputs(output_view_path = file.path(simDataPath, "output"), view_type = "link")
+  areaList <- .detect_GEMS_location_and_metrics(output_view_path = file.path(simDataPath, "output"), view_type = "area") 
+  areasWithClusters <- .detect_GEMS_location_and_metrics(output_view_path = file.path(simDataPath, "output"), view_type = "thermal")
+  areasWithResClusters <- .detect_GEMS_location_and_metrics(output_view_path = file.path(simDataPath, "output"), view_type = "renewable")
+  areasWithSTClusters <- .detect_GEMS_location_and_metrics(output_view_path = file.path(simDataPath, "output"), view_type = "storage")
+  linkList <- .detect_GEMS_location_and_metrics(output_view_path = file.path(simDataPath, "output"), view_type = "link")
 
   # Available variables
-  variables <- list("areas" = character(0), "links" = character(0)) # TODO
+  variables <- list("areas" = areaList[["variables"]], "links" = linkList[["variables"]])
 
   lines <- readLines(file.path(simPath, "about-the-study/links.txt"))
   linksDef <- .readLinksDef(lines)
@@ -859,22 +859,23 @@ setSimulationPath <- function(path, simulation = NULL) {
     scenarios = scenarios, # TODO
     mcYears = sort(mcYears),
     antaresVersion = info$version,
-    areaList = areaList,
+    areaList = areaList[["location"]],
     districtList = character(0), # TODO
     linkList = linkList,
     linksDef = linksDef,
-    areasWithClusters = areasWithClusters,
-    areasWithResClusters = areasWithResClusters,
-    areasWithSTClusters = areasWithSTClusters,
-    variables = variables, # TODO
+    areasWithClusters = areasWithClusters[["location"]],
+    areasWithResClusters = areasWithResClusters[["location"]],
+    areasWithSTClusters = areasWithSTClusters[["location"]],
+    variables = variables,
     parameters = params
   )
 }
 
 
-.detect_GEMS_location_with_outputs <- function(output_view_path, view_type) {
+.detect_GEMS_location_and_metrics <- function(output_view_path, view_type) {
   
   location <- character(0)
+  variables <- character(0)
   
   output_files <- list.files(output_view_path, full.names = FALSE)
   
@@ -882,14 +883,31 @@ setSimulationPath <- function(path, simulation = NULL) {
   files <- output_files[grep(pattern = pat, x = output_files, ignore.case = TRUE)]
   if (length(files) > 0) {
     to_read <- file.path(output_view_path, files)
-    location <- read_multiple_output_parquet_file(file = to_read, col_select = "metric_location")
+    content_files <- read_multiple_output_parquet_file(file = to_read, col_select = c("metric_location", "metric_id", "breakdown_properties"))
+    
+    location <- lapply(content_files, "[[", "metric_location")
     location <- lapply(location, unique)
     location <- unlist(location, use.names = FALSE)
     location <- unique(location)
     if (view_type == "link") {
       location <- .convert_link_to_legacy(link = location) # TODO
     }
+    
+    if (view_type %in% c("area", "link")) {
+      variables <- lapply(content_files, function(df) df[,c("metric_id", "breakdown_properties")])
+      variables <- lapply(variables, unique)
+      variables <- do.call("rbind", c(variables, make.row.names = FALSE))
+      variables <- unique(variables)
+      variables <- rename_metric_id_to_legacy(res = as.data.table(variables), type = NULL, id_view = view_type)
+      variables <- variables$result$RPACKAGE_DISPLAYED_NAME
+    }
+    
   }
   
-  return(location)
+  return(
+    list(
+      "location" = location,
+      "variables" = variables
+      )
+  )
 }
