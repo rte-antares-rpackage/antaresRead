@@ -136,6 +136,102 @@ test_that("Test the general behaviour of .filter_dt_by_location()", {
 })
 
 
+test_that("Test the general behaviour of .filter_dt_by_metric_selection()", {
+  
+  # thermal data.table
+  dt_init <- data.table("metric_location" = c(rep("be", 5), rep("de", 5), rep("fr", 5)),
+                        "metric_value" = seq(1,15),
+                        "RPACKAGE_DISPLAYED_NAME" = c(rep("production", 5), rep("profit", 5), rep("production", 5))
+                       )
+  
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = "production",
+                                        select = "production",
+                                        dynamic_cols = character(0)
+                                        )
+  testthat::expect_equal(nrow(res), 10)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, rep("production", 10))
+  
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = "profit",
+                                        select = "profit",
+                                        dynamic_cols = character(0)
+                                        )
+  testthat::expect_equal(nrow(res), 5)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, rep("profit", 5))
+  
+   res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = c("production", "min.gen", "NODU", "NNP Cost", "profit"),
+                                        select = NULL,
+                                        dynamic_cols = character(0)
+                                        )
+  testthat::expect_equal(nrow(res), 15)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, c(rep("production", 5), rep("profit", 5), rep("production", 5)))
+  
+  # area data.table
+  dt_init <- data.table("metric_location" = rep("be", 20),
+                        "metric_value" = seq(1,20),
+                        "RPACKAGE_DISPLAYED_NAME" = c(rep("OV. COST", 5), rep("OP. COST", 5), rep("OIL", 5), rep("NUCLEAR", 5))
+                       )
+  
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = c("OV. COST"),
+                                        select = c("OV. COST", "OIL"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 10)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, c(rep("OV. COST", 5), rep("OIL", 5)))
+  
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = c("OV. COST"),
+                                        select = c("OV. COST"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 5)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, rep("OV. COST", 5))
+  
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = character(0),
+                                        select = c("OIL", "NUCLEAR"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 10)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, c(rep("OIL", 5), rep("NUCLEAR", 5)))
+
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = c("OV. COST", "OP. COST"),
+                                        select = NULL,
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 20)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, c(rep("OV. COST", 5), rep("OP. COST", 5), rep("OIL", 5), rep("NUCLEAR", 5)))
+
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = character(0),
+                                        select = c("not_a_metric", "not_this_one"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 20)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, c(rep("OV. COST", 5), rep("OP. COST", 5), rep("OIL", 5), rep("NUCLEAR", 5)))
+
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = character(0),
+                                        select = c("not_a_metric", "not_this_one", "OIL"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 5)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, rep("OIL", 5))
+
+  res <- .filter_dt_by_metric_selection(dt = copy(dt_init),
+                                        metric_selection = c("OV. COST"),
+                                        select = c("not_a_metric", "not_this_one", "OV. COST"),
+                                        dynamic_cols = c("OIL", "NUCLEAR")
+                                        )
+  testthat::expect_equal(nrow(res), 5)
+  testthat::expect_equal(res$RPACKAGE_DISPLAYED_NAME, rep("OV. COST", 5))   
+})
+
+
 test_that("Test the general behaviour of .rename_to_legacy_colnames()", {
   
   dt_init <- data.table("metric_location" = rep("be", 10),
