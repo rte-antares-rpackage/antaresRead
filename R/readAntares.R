@@ -337,11 +337,13 @@ readAntares <- function(areas = NULL, links = NULL, clusters = NULL,
   # In API mode, with the endpoint aggregate, it is possible to select the desired columns for the clusters/clustersST part.
   # In disk mode, selection is not possible for the clusters/clustersST part.
   if (!is_api_study(opts)) {
-    if ("clusters" %in% names(select)) {
-      select$clusters <- NULL
-    }
-    if ("clustersST" %in% names(select)) {
-      select$clustersST <- NULL
+    if (!is_GEMS_study(opts = opts)) {
+      if ("clusters" %in% names(select)) {
+        select$clusters <- NULL
+      }
+      if ("clustersST" %in% names(select)) {
+        select$clustersST <- NULL
+      }
     }
   }
   areas <- reqInfos$areas
