@@ -320,65 +320,81 @@
         opts              = opts
       )
     )
-  }
-  
-  # Disk mode 
-  is_930 <- opts$antaresVersion >= 930
-  has_select <- !is.null(select)
-  select_ori <- select
-  
-  w_col_selection <- is_930 & has_select
-  
-  # From Antares 9.3, column selection part is not optimal. areas/<area>/values-<timeStep>.txt files do not have the same structure.
-  # The user can ask for one column present for an area and not present for another area.
-  # So we read everything and we select the appropriate columns at the end.   
-  if (w_col_selection) {
-    select <- NULL
-  }
-  
-  # Read data (let .importOutput do the heavy lifting)
-  res <- suppressWarnings(
-    .importOutput(
-      folder       = "areas",
-      fileName     = "values",
-      objectName   = "area",
-      ids          = areas,
-      timeStep     = timeStep,
-      select       = select,
-      mcYears      = mcYears,
-      showProgress = showProgress,
-      opts         = opts,
-      sameNames    = !is_930,
-      parallel     = parallel
-    )
-  )
-  
-  if (is.null(res) || !is_930) {
-    return(res)
-  }
-  # Antares >= 9.3: harmonize columns dynamically (ONCE, at the end)
-  
-  id_cols <- intersect(c("area", "timeId", "mcYear"), names(res))
-  thematic_col_expand <- expand.grid((as.character(pkgEnv$thematic$`930`$col_name)),c("_min", "_max", "_std",""))
-  thematic_col <- paste0(thematic_col_expand$Var1, thematic_col_expand$Var2)
-  dynamic_cols <- setdiff(names(res), thematic_col)
-  dynamic_cols <- setdiff(dynamic_cols,id_cols)
-  
-  if (length(dynamic_cols) > 0) {
-    res[, (dynamic_cols) := lapply(.SD, nafill, fill = 0), .SDcols = dynamic_cols]
-  }
-  
-  if (w_col_selection) {
-    cols_to_keep <- c(id_cols,select_ori)
-    cols_to_keep <- intersect(cols_to_keep, colnames(res))
-    if (any(select_ori %in% cols_to_keep)) { 
-      res <- res[,..cols_to_keep]
+  } else {
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(areas)) {
+        return(NULL)
+      } else {
+        return(
+          .importOutputGEMS(
+          id_view           = "area",
+          location          = areas,
+          timeStep          = timeStep,
+          select            = select,
+          mcYears           = mcYears,
+          opts              = opts
+          )
+        )
+      }
     } else {
-      res <- res[,..id_cols]
+      is_930 <- opts$antaresVersion >= 930
+      has_select <- !is.null(select)
+      select_ori <- select
+      
+      w_col_selection <- is_930 & has_select
+       
+      # From Antares 9.3, column selection part is not optimal. areas/<area>/values-<timeStep>.txt files do not have the same structure.
+      # The user can ask for one column present for an area and not present for another area.
+      # So we read everything and we select the appropriate columns at the end.   
+      if (w_col_selection) {
+        select <- NULL
+      }
+      
+      # Read data (let .importOutput do the heavy lifting)
+      res <- suppressWarnings(
+        .importOutput(
+          folder       = "areas",
+          fileName     = "values",
+          objectName   = "area",
+          ids          = areas,
+          timeStep     = timeStep,
+          select       = select,
+          mcYears      = mcYears,
+          showProgress = showProgress,
+          opts         = opts,
+          sameNames    = !is_930,
+          parallel     = parallel
+        )
+      )
+      
+      if (is.null(res) || !is_930) {
+        return(res)
+      }
+      # Antares >= 9.3: harmonize columns dynamically (ONCE, at the end)
+      
+      id_cols <- intersect(c("area", "timeId", "mcYear"), names(res))
+      thematic_col_expand <- expand.grid((as.character(pkgEnv$thematic$`930`$col_name)),c("_min", "_max", "_std",""))
+      thematic_col <- paste0(thematic_col_expand$Var1, thematic_col_expand$Var2)
+      dynamic_cols <- setdiff(names(res), thematic_col)
+      dynamic_cols <- setdiff(dynamic_cols,id_cols)
+      
+      if (length(dynamic_cols) > 0) {
+        res[, (dynamic_cols) := lapply(.SD, nafill, fill = 0), .SDcols = dynamic_cols]
+      }
+      
+      if (w_col_selection) {
+        cols_to_keep <- c(id_cols,select_ori)
+        cols_to_keep <- intersect(cols_to_keep, colnames(res))
+        if (any(select_ori %in% cols_to_keep)) { 
+          res <- res[,..cols_to_keep]
+        } else {
+          res <- res[,..id_cols]
+        }
+      }
+      
+      res
     }
   }
-  
-  res
 }
 
 
@@ -729,14 +745,30 @@
                                                              opts = opts
                                                              )
   } else {
-    reshapeFun <- function(x){
-      .reshape_details_file(x,file_type="details",opts=opts)
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(areas)) {
+        return (NULL)
+      } else {
+        return(
+          .importOutputGEMS(id_view = "thermal",
+                            location = areas,
+                            timeStep = timeStep,
+                            select = select,
+                            mcYears = mcYears,
+                            opts = opts
+                           )
+        )
+      }
+    } else {
+      reshapeFun <- function(x){
+        .reshape_details_file(x,file_type="details",opts=opts)
+      }
+      suppressWarnings(
+        .importOutput("areas", "details", "area", areas, timeStep, NULL,
+                      mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
+                      objectDisplayName = "cluster", parallel = parallel)
+      )
     }
-    suppressWarnings(
-      .importOutput("areas", "details", "area", areas, timeStep, NULL,
-                    mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
-                    objectDisplayName = "cluster", parallel = parallel)
-    )
   }
 }
 
@@ -765,15 +797,29 @@
                                                                     opts = opts
                                                                     )
   } else {
-    res <- suppressWarnings(
-      suppressWarnings(
-        .importOutput("areas", "details", "area", areas, timeStep, NULL,
-                      mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
-                      objectDisplayName = "cluster", parallel = parallel)
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(areas)) {
+        return (NULL)
+      } else {
+        res <- .importOutputGEMS(id_view = "thermal",
+                                 location = areas,
+                                 timeStep = timeStep,
+                                 select = select,
+                                 mcYears = mcYears,
+                                 opts = opts
+                                 )
+      }
+    } else {
+      res <- suppressWarnings(
+        suppressWarnings(
+          .importOutput("areas", "details", "area", areas, timeStep, NULL,
+                        mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
+                        objectDisplayName = "cluster", parallel = parallel)
+        )
       )
-    )
+    }
   }
-
+  
   res[, mustRunPartial := 0L]
 }
 
@@ -787,6 +833,9 @@
 #'
 .importOutputForClusters_w_modulation <- function(areas, timeStep, select = NULL, mcYears = NULL,
                                                   showProgress, opts, reshapeFun, parallel, mod, clusterDesc, number_of_batches) {
+  
+  GEMS_study <- is_GEMS_study(opts = opts)
+  
   if (timeStep != "hourly") {
     warning('Hourly data will be imported to compute partial must run min(production_t, capacity * minGenModulation_t). These data will be aggregated at the desired `timeStep`. ')
 
@@ -794,7 +843,7 @@
     warning('Aggregation will be perform approximatively because optimization variables in ANTARES are doubles but ANTARES write only integers in TXT files, with this transformation we lose precision. If you want accurate data then you must import the corresponding data with `readAntares`')
 
     messageWarningMcYears <- paste0("When mcYears is set to all or NULL : ", mcYears, " and timeStep is set to : " ,timeStep , " result for mustRun are not accurate. Hourly `synthetic` or `details` results will be aggregated at the desired `timeStep`.  " )
-
+    
     if (is.null(mcYears)) {
       warning(messageWarningMcYears, call. = FALSE)
     } else if (is.character(mcYears)) {
@@ -804,22 +853,43 @@
     } else if (length(mcYears) > 1) {
       warning(messageWarningMcYears, call. = FALSE)
     }
-
-    args <- .generate_output_data_to_read(folder = "areas", fileName = "details", ids = areas, timeStep = "hourly", mcYears = mcYears, opts = opts)
-    outputMissing <- .check_missing_output_files(opts = opts, args = args)
-
-    if (any(outputMissing)) {
-      stop("Some hourly data is not available for some areas.")
+    
+    if (!GEMS_study) {
+      args <- .generate_output_data_to_read(folder = "areas", fileName = "details", ids = areas, timeStep = "hourly", mcYears = mcYears, opts = opts)
+      outputMissing <- .check_missing_output_files(opts = opts, args = args)
+      
+      if (any(outputMissing)) {
+        stop("Some hourly data is not available for some areas.")
+      }
+    } else {
+      if (is.null(mcYears)) {
+        pat <- "all"
+      } else {
+        pat <- "ind"
+      }
+      hourly_parquet_file <- sprintf("view_thermal--hour_%s--.*\\.parquet", pat)
+      file <- list.files(path = file.path(opts[["simPath"]], "views", "output"),
+                                  pattern = paste0(hourly_parquet_file, collapse = "|"),
+                                  full.names = TRUE
+                                )
+      if (length(file) == 0) {
+        stop("Some hourly data is not available for some areas.")
+      }
+      
+      th_ho <- arrow::read_parquet(file = file, col_select = "metric_location")
+      
+      if (!all(areas %in% unique(th_ho$metric_location))) {
+        stop("Hourly file is there. Some hourly data is not available for some areas.")
+      }
     }
   }
-
   mod[is.na(minGenModulation), minGenModulation := 0]
 
   .mergeByRef(mod, clusterDesc)
   mod[, mustRunPartial := minGenModulation * capacity]
 
   setkey(mod, area, cluster, timeId)
-
+  
   if (is_api_study(opts)) {
 
     if (is.null(areas)) {
@@ -837,20 +907,37 @@
     res[, mustRunPartial := pmin(production, mustRunPartial)]
     res <- changeTimeStep(res, timeStep, "hourly", fun = "sum", opts = opts)
   } else {
-
-    processFun <- function(x) {
-      x <- reshapeFun(x)
-      mustRunPartial <- mod[J(x$area, x$cluster, x$timeId), mustRunPartial]
-      x[, mustRunPartial := pmin(production, mustRunPartial)]
-      changeTimeStep(x, timeStep, "hourly", fun = "sum", opts = opts)
-    }
-
-    res <- suppressWarnings(
-      .importOutput("areas", "details", "area", areas, "hourly", NULL,
-                    mcYears, showProgress, opts, processFun,
-                    sameNames = FALSE, objectDisplayName = "cluster",
-                    parallel = parallel)
-    )
+    if (GEMS_study) {
+      if (is.null(areas)) {
+        return (NULL)
+      } else {
+        res <- .importOutputGEMS(id_view = "thermal",
+                                 location = areas,
+                                 timeStep = "hourly",
+                                 select = select,
+                                 mcYears = mcYears,
+                                 opts = opts
+                                )
+        # TBI jointure sans match : correspondance entre nom des clusters en entrée legacy et nom des clusters en sortie output                                
+        mustRunPartial <- mod[J(res$area, res$cluster, res$timeId), mustRunPartial]
+        res[, mustRunPartial := pmin(production, mustRunPartial)]
+        res <- changeTimeStep(res, timeStep, "hourly", fun = "sum", opts = opts)
+      }
+    } else {
+      processFun <- function(x) {
+        x <- reshapeFun(x)
+        mustRunPartial <- mod[J(x$area, x$cluster, x$timeId), mustRunPartial]
+        x[, mustRunPartial := pmin(production, mustRunPartial)]
+        changeTimeStep(x, timeStep, "hourly", fun = "sum", opts = opts)
+      } 
+      
+      res <- suppressWarnings(
+        .importOutput("areas", "details", "area", areas, "hourly", NULL,
+                      mcYears, showProgress, opts, processFun,
+                      sameNames = FALSE, objectDisplayName = "cluster",
+                      parallel = parallel)
+      )
+    }  
   }
 
   return(res)
@@ -882,7 +969,7 @@
 
   # Get cluster capacity and must run mode
   clusterDesc <- readClusterDesc(opts)
-
+  
   if (is.null(clusterDesc[["must.run"]])) {
     clusterDesc[["must.run"]] <- FALSE
   }
@@ -901,7 +988,7 @@
   # Are clusters in partial must run mode ?
   mod <- llply(areas, .importThermalModulation, opts = opts, timeStep = "hourly")
   mod <- rbindlist(mod)
-
+  
   # Should we compute the partial must run ?
   if (is.null(mod$minGenModulation) || all(is.na(mod$minGenModulation) | mod$minGenModulation == 0)) {
     # We should not \o/
@@ -1021,15 +1108,32 @@
                                                              opts = opts
                                                              )
   } else {
-    reshapeFun <- function(x) {
-      .reshape_details_file(x,file_type="details-res",opts=opts)
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(areas)) {
+        return (NULL)
+      } else {
+        return(
+          .importOutputGEMS(id_view = "renewable",
+                            location = areas,
+                            timeStep = timeStep,
+                            select = select,
+                            mcYears = mcYears,
+                            opts = opts
+                           )
+        )
+      }
+    } else {
+    
+      reshapeFun <- function(x) {
+        .reshape_details_file(x,file_type="details-res",opts=opts)
+      }
+      
+      suppressWarnings(
+        .importOutput("areas", "details-res", "area", areas, timeStep, NULL,
+                      mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
+                      objectDisplayName = "clustersRe", parallel = parallel)
+      )
     }
-
-    suppressWarnings(
-      .importOutput("areas", "details-res", "area", areas, timeStep, NULL,
-                    mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
-                    objectDisplayName = "clustersRe", parallel = parallel)
-    )
   }
 }
 
@@ -1060,15 +1164,32 @@
                                                              opts = opts
                                                              )
   } else {
-    reshapeFun <- function(x) {
-      .reshape_details_file(x,file_type="details-STstorage",opts=opts)
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(areas)) {
+        return (NULL)
+      } else {
+        return(
+          .importOutputGEMS(id_view = "sts",
+                            location = areas,
+                            timeStep = timeStep,
+                            select = select,
+                            mcYears = mcYears,
+                            opts = opts
+                           )
+        )
+      }
+    } else {     
+      
+      reshapeFun <- function(x) {
+        .reshape_details_file(x,file_type="details-STstorage",opts=opts)
+      }
+      
+      suppressWarnings(
+        .importOutput("areas", "details-STstorage", "area", areas, timeStep, NULL,
+                      mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
+                      objectDisplayName = "clustersST", parallel = parallel)
+      )
     }
-
-    suppressWarnings(
-      .importOutput("areas", "details-STstorage", "area", areas, timeStep, NULL,
-                    mcYears, showProgress, opts, reshapeFun, sameNames = FALSE,
-                    objectDisplayName = "clustersST", parallel = parallel)
-    )
   }
 }
 
@@ -1257,10 +1378,27 @@
                                                              opts = opts
                                                              )
   } else {
-    suppressWarnings(
-      .importOutput("links", "values", "link", links, timeStep, select,
-                    mcYears, showProgress, opts, parallel = parallel)
-    )
+    if (is_GEMS_study(opts = opts)) {
+      if (is.null(links)) {
+        return (NULL)
+      } else {
+        return(
+          .importOutputGEMS(id_view = "link",
+                            location = links,
+                            timeStep = timeStep,
+                            select = select,
+                            mcYears = mcYears,
+                            opts = opts
+                            )
+        )
+      }
+    } else {     
+      
+      suppressWarnings(
+        .importOutput("links", "values", "link", links, timeStep, select,
+                      mcYears, showProgress, opts, parallel = parallel)
+      )
+    }
   }
 }
 
