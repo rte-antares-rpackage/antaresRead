@@ -1,4 +1,9 @@
 
+is_GEMS_study <- function(opts) {
+  isTRUE(opts[["studyType"]] == "GEMS")
+}
+
+
 define_possible_view <- function() {
   
   return(
@@ -324,6 +329,20 @@ sort_dt <- function(dt, id_cols = c("area", "cluster", "mcYear", "time")) {
 }
 
 
+.add_timeId_column_to_dt <- function(dt, timeStep, opts) {
+  
+  if (timeStep == "annual") {
+    timeIds <- 1L
+  } else {
+    timeRange <- .getTimeId(hourId = c(opts[["timeIdMin"]], opts[["timeIdMax"]]), timeStep = timeStep, opts = opts)
+    timeIds <- seq(timeRange[1], timeRange[2])
+  }
+  
+  dt$timeId <- rep(timeIds, nrow(dt) / length(timeIds))
+  
+  return(dt)
+}
+
 .rename_to_legacy_colnames <- function(dt, id_view) {
   
   mandatory_cols <- c("mcYear", "time")
@@ -337,11 +356,6 @@ sort_dt <- function(dt, id_cols = c("area", "cluster", "mcYear", "time")) {
            new = new,
            skip_absent = TRUE
            )
-}
-
-
-is_GEMS_study <- function(opts) {
-  isTRUE(opts[["studyType"]] == "GEMS")
 }
 
 
@@ -412,13 +426,7 @@ is_GEMS_study <- function(opts) {
     # dt <- addCalendar(res = dt, args = args)
     sort_dt(dt = dt)
     
-    if (timeStep == "annual") {
-      timeIds <- 1L
-    } else {
-      timeRange <- .getTimeId(c(opts$timeIdMin, opts$timeIdMax), timeStep, opts)
-      timeIds <- seq(timeRange[1], timeRange[2])
-    }
-    dt$timeId <- rep(timeIds, nrow(dt) / length(timeIds))
+    dt <- .add_timeId_column_to_dt(dt = dt, timeStep = timeStep, opts = opts)
   }
   
   return(dt)
