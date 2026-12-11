@@ -27,7 +27,7 @@ define_possible_view <- function() {
 }
 
 
-convert_column_breakdown_properties_by_type_view <- function(dt, id_view) {
+.convert_column_breakdown_properties_by_type_view <- function(dt, id_view) {
   
   if (id_view == "area") {
     dt[metric_id == "DTG_BY_TECHNOLOGY", metric_id := toupper(sub(".*,(.*?)\\)\\}", "\\1", breakdown_properties))]
@@ -54,7 +54,7 @@ rename_metric_id_to_legacy <- function(res, type = NULL, id_view = NULL) {
   }
   
   if (id_view == "area") {
-    res <- convert_column_breakdown_properties_by_type_view(dt = res, id_view = id_view)
+    res <- .convert_column_breakdown_properties_by_type_view(dt = res, id_view = id_view)
   }
   
   res <- merge(x = res,
@@ -375,7 +375,7 @@ is_GEMS_study <- function(opts) {
     cat("Filtre sur location: OK\n")
     
     if (id_view %in% c("thermal", "renewable", "sts")) {
-      dt <- convert_column_breakdown_properties_by_type_view(dt = dt, id_view = id_view)
+      dt <- .convert_column_breakdown_properties_by_type_view(dt = dt, id_view = id_view)
       cat("Calcul de la colonne cluster: OK\n")
     }
     
