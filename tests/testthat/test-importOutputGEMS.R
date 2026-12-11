@@ -332,3 +332,29 @@ test_that("Test the general behaviour of .define_available_metrics_for_view()", 
   testthat::expect_equal(length(view_config[["view"]][["metrics"]]), length(met))
   testthat::expect_equal(met, c("metric1", "metric2", "metric3", "metric4", "metric5"))
 })
+
+
+test_that("Test the general behaviour of .convert_column_breakdown_properties_by_type_view()", {
+  
+  dt <- data.table("metric_id" = rep("GENERATION", 10),
+                   "metric_location" = rep("fr", 10),
+                   "breakdown_properties" = c("{(name,fr_thermal_nuclear)}", "{(name,fr_thermal_hard_coal)}",
+                                              "{(name,fr_thermal_ccgt)}", "{(name,fr_thermal_ocgt)}",
+                                              "{(name,fr_thermal_lignite)}", "{(name,fr_thermal_oil)}",
+                                              "{(name,fr_thermal_heavy_oil)}", "{(name,fr_thermal_power_to_heat)}",
+                                              "{(name,fr_thermal_gas)}", "{(name,fr_thermal_light_gas)}"
+                                              )
+                   )
+  
+  dt_conv <- .convert_column_breakdown_properties_by_type_view(dt = copy(dt), id_view = "thermal")
+  testthat::expect_true(inherits(x = dt_conv, what = "data.table"))
+  testthat::expect_equal(dim(dt_conv), c(nrow(dt), ncol(dt) + 1))
+  testthat::expect_true("cluster" %in% colnames(dt_conv))
+  cl <- c("fr_thermal_nuclear", "fr_thermal_hard_coal",
+          "fr_thermal_ccgt", "fr_thermal_ocgt",
+          "fr_thermal_lignite", "fr_thermal_oil",
+          "fr_thermal_heavy_oil", "fr_thermal_power_to_heat",
+          "fr_thermal_gas", "fr_thermal_light_gas"
+          )
+  testthat::expect_equal(dt_conv$cluster, cl)  
+})
