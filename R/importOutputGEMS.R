@@ -322,7 +322,7 @@ read_multiple_output_parquet_file <- Vectorize(FUN = read_parquet, SIMPLIFY = FA
 # }
 
 
-sort_dt <- function(dt, id_cols = c("area", "cluster", "mcYear", "time")) {
+sort_dt <- function(dt, id_cols = c("area", "link", "cluster", "mcYear", "time")) {
   
   real_cols <- intersect(id_cols, names(dt))
   setorderv(dt, real_cols)
