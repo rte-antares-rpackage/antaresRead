@@ -363,3 +363,42 @@ test_that("links capacities importation works with empty file(s)", {
   testthat::expect_equal(unique(ts_links$transCapacityDirect), 0)
   testthat::expect_equal(unique(ts_links$transCapacityIndirect), 0)
 })
+
+test_that("readInputTS reads full year up to simulation.end including day 365 (#132)", {
+  path_v870 <- grep(pattern = "test_case_study_v870", x = studyPathSV8, value = TRUE)
+
+  opts_input <- suppressWarnings(setSimulationPath(path_v870, simulation = "input"))
+  expect_equal(opts_input$timeIdMax, 8736)
+
+  res_input <- readInputTS(load = "at", opts = opts_input, showProgress = FALSE)
+  expect_equal(min(res_input$timeId), 1)
+  expect_equal(max(res_input$timeId), 8760)
+
+  opts_sim <- suppressWarnings(setSimulationPath(path_v870, simulation = "20240105-0934eco"))
+  expect_equal(opts_sim$timeIdMax, 8736)
+
+  res_sim <- readInputTS(load = "at", opts = opts_sim, showProgress = FALSE)
+  expect_equal(max(res_sim$timeId), 8760)
+
+  # July 1 start must reach June 30 rather than stopping at June 29
+  opts_july <- opts_input
+  opts_july$parameters$general$`first-month-in-year` <- "july"
+  opts_july$start <- suppressWarnings(.getStartDate(opts_july$parameters))
+
+  res_july_hourly <- readInputTS(load = "at", opts = opts_july, timeStep = "hourly", showProgress = FALSE)
+  expect_equal(format(min(res_july_hourly$time), "%m-%d %H:%M"), "07-01 00:00")
+  expect_equal(format(max(res_july_hourly$time), "%m-%d %H:%M"), "06-30 23:00")
+
+  res_july_daily <- suppressWarnings(readInputTS(load = "at", opts = opts_july, timeStep = "daily", showProgress = FALSE))
+  expect_equal(max(res_july_daily$timeId), 365)
+  expect_equal(format(max(res_july_daily$time), "%m-%d"), "06-30")
+
+  res_july_agg <- suppressWarnings(changeTimeStep(res_july_hourly, newTimeStep = "daily"))
+  expect_equal(max(res_july_agg$timeId), 365)
+
+  # Explicit user override of opts$timeIdMax must still be respected
+  opts_custom <- opts_input
+  opts_custom$timeIdMax <- 4000
+  res_custom <- readInputTS(load = "at", opts = opts_custom, showProgress = FALSE)
+  expect_equal(max(res_custom$timeId), 4000)
+})
