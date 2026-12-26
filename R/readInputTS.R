@@ -144,12 +144,19 @@ readInputTS <- function(load = NULL, thermalAvailabilities = NULL, ror = NULL,
       link_miss <- linkCapacity[!linkCapacity%in%opts$linkList]
     warning(paste0('Some specified links in linkCapacity could not be found in the study : ', paste0(link_miss, collapse = ',')))
   }
-  
-  
-  
-  
-  
-  
+  # Input series cover simulation.start..simulation.end without output week-truncation
+  tmin <- opts$parameters$general$simulation.start
+  tmax <- opts$parameters$general$simulation.end
+  if (!is.null(tmin) && !is.null(tmax) &&
+      length(tmin) == 1 && length(tmax) == 1 &&
+      is.numeric(tmin) && is.numeric(tmax) &&
+      !is.na(tmin) && !is.na(tmax)) {
+    defaultTimeIdMax <- ((tmax - tmin + 1) %/% 7 * 7 + tmin - 1) * 24
+    if (identical(as.numeric(opts$timeIdMax), as.numeric(defaultTimeIdMax))) {
+      opts$timeIdMax <- tmax * 24
+    }
+  }
+
   res <- list() # Object the function will return
   
   # local function that add a type of output to the object "res"
